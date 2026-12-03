@@ -161,8 +161,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
                 continue;
             }
 
-            $uses = $route->getAction('uses');
-            $reflector = $this->handler->reflectCallable($uses) ?? $this->handler->reflectFunction($uses);
+            $reflector = $this->handler->reflectHandler($route->getAction('uses'));
             $name = $this->nameAsOperationId ? $route->getName() : null;
             $input = $this->input($reflector, $route);
             $middleware = $this->routeMiddleware($route);

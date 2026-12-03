@@ -31,6 +31,15 @@ class Handler
     }
 
     /**
+     * Resolves a route's handler: a class method where it names one, otherwise a closure or a
+     * function.
+     */
+    public function reflectHandler(mixed $handler): ?\ReflectionFunctionAbstract
+    {
+        return $this->reflectCallable($handler) ?? $this->reflectFunction($handler);
+    }
+
+    /**
      * Resolves the callable forms routers accept: `Class:method`, `Class::method`,
      * `Class@method`, `[Class, 'method']`, `[$object, 'method']`, an invokable class name or
      * instance.

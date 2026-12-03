@@ -75,7 +75,8 @@ route's method and path alone.
 A `Handler` resolves a route's handler to the reflector the pipeline derives from.
 `reflectCallable()` reads the method forms the routers accept: `Class:method`, `Class::method`,
 `Class@method`, `[Class, 'method']`, `[$object, 'method']`, and an invokable class name or
-instance. `reflectFunction()` reads a closure and a function name.
+instance. `reflectFunction()` reads a closure and a function name. The adapters call
+`reflectHandler()`, which tries a method first and a function after it.
 
 A route parameter gets the handler's parameter of the same name, so the pipeline reads its type,
 but only for a scalar. A class type, such as a model Laravel binds from the route's value, says
