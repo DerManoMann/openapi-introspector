@@ -4,6 +4,7 @@ namespace Radebatz\OpenApi\Introspector\Tests\Routing;
 
 use Illuminate\Events\Dispatcher;
 use Illuminate\Routing\Router;
+use OpenApi\Augmenter\OperationIds;
 use OpenApi\Builder;
 use OpenApi\Builder\Mode;
 use OpenApi\Spec as OA;
@@ -17,8 +18,12 @@ use Radebatz\OpenApi\Introspector\Routing\RouteIntrospector;
 use Radebatz\OpenApi\Introspector\Routing\Status;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\AccountController;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\AttributedController;
+
+use function Radebatz\OpenApi\Introspector\Tests\Fixtures\greet;
+
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\PostsController;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\TypedController;
+
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\UsersController;
 
 /**
@@ -85,8 +90,43 @@ final class RouteIntrospectorTest extends TestCase
         $this->assertCount(2, $introspector->inventory()->entries(Status::Unrouted));
     }
 
-    public function testAClosureRouteIsContributedBare(): void
+    public function testAClosureRouteTakesItsDocblock(): void
     {
+        $router = new Router(new Dispatcher());
+        /**
+         * Show a post.
+         *
+         * Answers with the post of the given id.
+         *
+         * @param int $id The post's id
+         */
+        $show = static fn (int $id): string => 'post ' . $id;
+        $router->get('posts/{id}', $show);
+        $router->get('ping', static fn (): string => 'pong');
+
+        $document = (new RouteIntrospector())->addAdapter(new LaravelAdapter($router))
+            ->register($this->builder())
+            ->build()
+            ->toArray();
+
+        $operation = $document['paths']['/posts/{id}']['get'];
+        $this->assertSame('Show a post.', $operation['summary']);
+        $this->assertSame('Answers with the post of the given id.', $operation['description']);
+        $this->assertSame('integer', $operation['parameters'][0]['schema']['type'], "the closure's parameter types the placeholder");
+        $this->assertSame("The post's id", $operation['parameters'][0]['description']);
+
+        $this->assertArrayNotHasKey('summary', $document['paths']['/ping']['get'], 'a closure without a docblock is contributed bare');
+    }
+
+    public function testAClosureIsIdentifiedByMethodAndPath(): void
+    {
+        $probe = new Specification();
+        $probe->add($operation = (new OA\Operation(path: '/probe', method: 'get'))->setReflector(new \ReflectionFunction(static fn (): null => null)));
+        (new OperationIds(hash: false))($probe);
+        if ($operation->operationId !== 'GET::/probe') {
+            $this->markTestSkipped("this swagger-php derives a closure's id from its name");
+        }
+
         $router = new Router(new Dispatcher());
         $router->get('ping', static fn (): string => 'pong');
 
@@ -95,9 +135,22 @@ final class RouteIntrospectorTest extends TestCase
             ->build()
             ->toArray();
 
-        $operation = $document['paths']['/ping']['get'];
-        $this->assertArrayNotHasKey('summary', $operation);
-        $this->assertArrayHasKey('operationId', $operation, 'with no reflector the id is derived from method and path');
+        $this->assertSame(md5('GET::/ping'), $document['paths']['/ping']['get']['operationId']);
+    }
+
+    public function testAFunctionRouteTakesItsDocblock(): void
+    {
+        $router = new Router(new Dispatcher());
+        $router->get('greet/{name}', greet(...));
+
+        $document = (new RouteIntrospector())->addAdapter(new LaravelAdapter($router))
+            ->register($this->builder())
+            ->build()
+            ->toArray();
+
+        $operation = $document['paths']['/greet/{name}']['get'];
+        $this->assertSame('Greet someone.', $operation['summary']);
+        $this->assertSame('Answers with a greeting for the given name.', $operation['description']);
     }
 
     public function testTheFirstAdapterToYieldAKeyWins(): void

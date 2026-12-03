@@ -38,7 +38,8 @@ final readonly class SlimAdapter implements AdapterInterface
         $routes = $this->routes instanceof RouteCollectorInterface ? $this->routes->getRoutes() : $this->routes;
 
         foreach ($routes as $route) {
-            $reflector = $this->handler->reflectCallable($route->getCallable());
+            $callable = $route->getCallable();
+            $reflector = $this->handler->reflectCallable($callable) ?? $this->handler->reflectFunction($callable);
             $name = $this->nameAsOperationId ? $route->getName() : null;
 
             foreach (self::expand($route->getPattern()) as $variant) {
@@ -134,7 +135,7 @@ final readonly class SlimAdapter implements AdapterInterface
      *
      * @return list<OA\Parameter>|null
      */
-    private function parameters(array $parameters, ?\ReflectionMethod $handler): ?array
+    private function parameters(array $parameters, ?\ReflectionFunctionAbstract $handler): ?array
     {
         $result = [];
         foreach ($parameters as $name => $pattern) {

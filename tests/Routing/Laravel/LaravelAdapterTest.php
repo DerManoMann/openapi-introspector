@@ -63,12 +63,14 @@ final class LaravelAdapterTest extends TestCase
         $this->assertSame('__invoke', $reflector->getName());
     }
 
-    public function testAClosureRouteCarriesNoReflector(): void
+    public function testAClosureRouteCarriesTheClosure(): void
     {
         $router = new Router(new Dispatcher());
         $router->get('ping', static fn (): string => 'pong');
 
-        $this->assertNull($this->operations(new LaravelAdapter($router))[0]->getReflector());
+        $reflector = $this->operations(new LaravelAdapter($router))[0]->getReflector();
+        $this->assertInstanceOf(\ReflectionFunction::class, $reflector);
+        $this->assertTrue($reflector->isClosure());
     }
 
     public function testAWhereBecomesTheParameterPattern(): void
