@@ -45,8 +45,9 @@ its routes come from the app object, which configuration cannot hold.
 * Its path parameters, each with a schema from the route's [constraint](#constraints).
 * The handler's reflector, for a class method, a closure or a function. The pipeline derives the
   summary, the description and the parameters from it, as it would for a scanned method. A closure
-  gets its id from the route's method and path, except on swagger-php 7.12 and older with
-  PHP 8.4 and newer: see [Operation ids](#operation-ids).
+  gets its id from the route's method and path, except on swagger-php 7.12 and older: see
+  [Operation ids](#operation-ids). Laravel routes to a function only as a first-class callable,
+  such as `greet(...)`, and rejects a function name.
 
 The Laravel adapter contributes more from what Laravel itself does with a route: see
 [Laravel](laravel.md).
@@ -62,11 +63,12 @@ new LaravelAdapter($router, nameAsOperationId: true);
 
 A route without a name gets the id swagger-php derives, as without the option.
 
-**Closures on swagger-php 7.12 and older:** swagger-php derives a closure's id from its name. From
-PHP 8.4 that name holds the file and line the closure is declared at, so the id differs between
-checkouts and changes whenever lines move above the closure. Naming the route and turning on
-`nameAsOperationId` gives it a stable id. From 7.13, swagger-php derives it from the route's
-method and path.
+**Closures on swagger-php 7.12 and older:** swagger-php derives a closure's id from its name as
+well as the route's method and path, so it differs from the id the route had before it carried
+the closure. From PHP 8.4 that name holds the file and line the closure is declared at, so the id
+also differs between checkouts and changes whenever lines move above the closure. Naming the route
+and turning on `nameAsOperationId` gives it a stable id. From 7.13, swagger-php derives it from the
+route's method and path alone.
 
 ## Handlers
 

@@ -76,7 +76,7 @@ final class SlimAdapterTest extends TestCase
             $reflector = $operation->getReflector();
             $names[$operation->path] = match (true) {
                 $reflector instanceof \ReflectionMethod => $reflector->getName(),
-                $reflector instanceof \ReflectionFunction => str_starts_with($reflector->getName(), '{closure') ? 'closure' : $reflector->getShortName(),
+                $reflector instanceof \ReflectionFunction => str_contains($reflector->getName(), '{closure') ? 'closure' : $reflector->getShortName(),
                 default => null,
             };
         }
