@@ -50,7 +50,7 @@ class DataOperations implements PipeInterface, LoggerAwareInterface
         $this->referenced = [];
         foreach ($specification->operations as $operation) {
             $reflector = $operation->getReflector();
-            if (!$reflector instanceof \ReflectionMethod) {
+            if (!$reflector instanceof \ReflectionFunctionAbstract) {
                 continue;
             }
 
@@ -109,7 +109,7 @@ class DataOperations implements PipeInterface, LoggerAwareInterface
     /**
      * @return class-string|null
      */
-    protected function inputClass(\ReflectionMethod $reflector): ?string
+    protected function inputClass(\ReflectionFunctionAbstract $reflector): ?string
     {
         foreach ($reflector->getParameters() as $parameter) {
             if (null !== ($class = $this->dataClass($parameter->getType()))) {

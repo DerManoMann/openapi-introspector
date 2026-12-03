@@ -56,8 +56,8 @@ final class Routes
                 $this->operations[] = $operation;
                 $this->adapters[] = $adapter::class;
 
-                // a closure, or a handler the adapter could not resolve, has no reflector and is
-                // found by method and path only
+                // a closure or function, or a handler the adapter could not resolve, is no handler
+                // method and is found by method and path only
                 $reflector = $operation->getReflector();
                 if ($reflector instanceof \ReflectionMethod) {
                     $this->handlers[self::handlerOf($reflector)][] = $index;

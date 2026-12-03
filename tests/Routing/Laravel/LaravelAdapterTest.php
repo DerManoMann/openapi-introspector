@@ -13,7 +13,9 @@ use Radebatz\OpenApi\Introspector\Routing\Laravel\LaravelAdapter;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\AccountController;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\FormRequestController;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\PingController;
+use Radebatz\OpenApi\Introspector\Tests\Fixtures\Post;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\PostsController;
+use Radebatz\OpenApi\Introspector\Tests\Fixtures\StorePostRequest;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\TypedController;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\UnbuildableController;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\UsersController;
@@ -63,12 +65,14 @@ final class LaravelAdapterTest extends TestCase
         $this->assertSame('__invoke', $reflector->getName());
     }
 
-    public function testAClosureRouteCarriesNoReflector(): void
+    public function testAClosureRouteCarriesTheClosure(): void
     {
         $router = new Router(new Dispatcher());
         $router->get('ping', static fn (): string => 'pong');
 
-        $this->assertNull($this->operations(new LaravelAdapter($router))[0]->getReflector());
+        $reflector = $this->operations(new LaravelAdapter($router))[0]->getReflector();
+        $this->assertInstanceOf(\ReflectionFunction::class, $reflector);
+        $this->assertTrue($reflector->isClosure());
     }
 
     public function testAWhereBecomesTheParameterPattern(): void
@@ -212,6 +216,17 @@ final class LaravelAdapterTest extends TestCase
         $this->assertNull($query[1]->required);
 
         $this->assertSame([404], array_map(static fn (OA\Response $response): int|string|null => $response->response, $show->responses ?? []), 'no form request, no 422');
+    }
+
+    public function testAClosureIsBoundAndValidatedAsAControllerMethodIs(): void
+    {
+        $router = new Router(new Dispatcher());
+        $router->post('posts/{post}', static fn (StorePostRequest $request, Post $post): null => null);
+
+        [$update] = $this->operations(new LaravelAdapter($router));
+
+        $this->assertInstanceOf(OA\RequestBody::class, $update->requestBody);
+        $this->assertSame([404, 422], array_map(static fn (OA\Response $response): int|string|null => $response->response, $update->responses ?? []));
     }
 
     public function testRulesThatCannotBeReadKeepThe422(): void

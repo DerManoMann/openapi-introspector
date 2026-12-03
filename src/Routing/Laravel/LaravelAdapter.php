@@ -161,7 +161,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
                 continue;
             }
 
-            $reflector = $this->handler->reflectCallable($route->getAction('uses'));
+            $reflector = $this->handler->reflectHandler($route->getAction('uses'));
             $name = $this->nameAsOperationId ? $route->getName() : null;
             $input = $this->input($reflector, $route);
             $middleware = $this->routeMiddleware($route);
@@ -234,7 +234,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
      *
      * @return list<OA\Parameter>|null
      */
-    private function parameters(array $names, array $wheres, ?\ReflectionMethod $handler, array $query): ?array
+    private function parameters(array $names, array $wheres, ?\ReflectionFunctionAbstract $handler, array $query): ?array
     {
         $parameters = [];
         foreach ($names as $name) {
@@ -281,7 +281,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
      *
      * @return list<OA\Response>|null
      */
-    private function responses(array $names, ?\ReflectionMethod $handler, bool $validates, bool $authenticates, array $statuses): ?array
+    private function responses(array $names, ?\ReflectionFunctionAbstract $handler, bool $validates, bool $authenticates, array $statuses): ?array
     {
         $codes = $statuses;
         if ($authenticates) {
@@ -332,7 +332,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
      *
      * @return array<string, array{OA\Schema, bool}>|null
      */
-    private function input(?\ReflectionMethod $handler, Route $route): ?array
+    private function input(?\ReflectionFunctionAbstract $handler, Route $route): ?array
     {
         foreach ($handler?->getParameters() ?? [] as $parameter) {
             $type = $parameter->getType();
@@ -377,7 +377,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
      * not change that: Laravel only skips binding where an optional placeholder is absent, and
      * then the placeholder is not on the path asked about.
      */
-    private function isBound(?\ReflectionMethod $handler, string $name): bool
+    private function isBound(?\ReflectionFunctionAbstract $handler, string $name): bool
     {
         foreach ($handler?->getParameters() ?? [] as $parameter) {
             if ($parameter->getName() !== $name && Str::snake($parameter->getName()) !== $name) {

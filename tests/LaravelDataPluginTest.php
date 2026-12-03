@@ -13,6 +13,7 @@ use Radebatz\OpenApi\Introspector\RoutesPlugin;
 use Radebatz\OpenApi\Introspector\Routing\Laravel\LaravelAdapter;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\LaravelData\PlainTagController;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\LaravelData\TagController;
+use Radebatz\OpenApi\Introspector\Tests\Fixtures\LaravelData\TagData;
 use Spatie\LaravelData\LaravelDataServiceProvider;
 
 /**
@@ -108,5 +109,21 @@ final class LaravelDataPluginTest extends TestCase
 
         $this->assertSame('#/components/schemas/TagData', $operation['requestBody']['content']['application/json']['schema']['$ref']);
         $this->assertSame('#/components/schemas/TagData', $operation['responses'][200]['content']['application/json']['schema']['$ref']);
+    }
+
+    public function testAClosureRouteGetsItsDataObjects(): void
+    {
+        $this->app['router']->middleware('api')->post('/tags', static fn (TagData $tag): TagData => $tag);
+
+        $result = (new Builder())
+            ->setMode(Mode::SPEC)
+            ->withSpecification(fn (Specification $specification): Specification => $specification->add(new OA\Info(title: 'Data', version: '1.0.0')))
+            ->withPlugins([RoutesPlugin::class => [LaravelAdapter::class => []], LaravelDataPlugin::class])
+            ->build();
+        $operation = $result->toArray()['paths']['/tags']['post'];
+
+        $this->assertSame('#/components/schemas/TagData', $operation['requestBody']['content']['application/json']['schema']['$ref']);
+        $this->assertSame('#/components/schemas/TagData', $operation['responses'][200]['content']['application/json']['schema']['$ref']);
+        $this->assertArrayHasKey(422, $operation['responses']);
     }
 }

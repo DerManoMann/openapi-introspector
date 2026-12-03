@@ -51,7 +51,10 @@
     "autoload-dev": {
         "psr-4": {
             "Radebatz\\OpenApi\\Introspector\\Tests\\": "tests"
-        }
+        },
+        "files": [
+            "tests/Fixtures/functions.php"
+        ]
     },
     "extra": {
         "branch-alias": {

@@ -3,14 +3,14 @@
 namespace Radebatz\OpenApi\Introspector\Routing;
 
 /**
- * Resolves a route's handler to the method reflector the pipeline derives from.
+ * Resolves a route's handler to the reflector the pipeline derives from.
  *
- * The result is always a method: a controller action is that method, and an invokable
- * controller is its `__invoke`. swagger-php derives the operation id from the method, the
- * path and the reflected name together, so two invokables never collide. A closure has
- * nothing to reflect on that names it, so it yields `null` and the route is contributed bare.
+ * A controller action is that method, and an invokable controller is its `__invoke`.
+ * swagger-php derives the operation id from the method, the path and the reflected name
+ * together, so two invokables never collide. A closure, and a function routed to by name, is a
+ * function reflector; the id of a closure comes from the method and path alone.
  *
- * The operation carries the method reflector, for the docblock's summary and description. A
+ * The operation carries the reflector, for the docblock's summary and description. A
  * route parameter carries the signature's parameter of the same name, so the pipeline reads its
  * type, but only for a scalar. A class type is a binding the framework resolves from the
  * route's value, such as Laravel's route-model binding, and says nothing about the value in the
@@ -28,6 +28,15 @@ class Handler
         }
 
         return new \ReflectionMethod($class, $method);
+    }
+
+    /**
+     * Resolves a route's handler: a class method where it names one, otherwise a closure or a
+     * function.
+     */
+    public function reflectHandler(mixed $handler): ?\ReflectionFunctionAbstract
+    {
+        return $this->reflectCallable($handler) ?? $this->reflectFunction($handler);
     }
 
     /**
@@ -59,9 +68,22 @@ class Handler
     }
 
     /**
+     * Resolves a closure, including a first-class callable such as `greet(...)`, and the name of
+     * a function that is not a class.
+     */
+    public function reflectFunction(mixed $callable): ?\ReflectionFunction
+    {
+        if ($callable instanceof \Closure) {
+            return new \ReflectionFunction($callable);
+        }
+
+        return is_string($callable) && !class_exists($callable) && function_exists($callable) ? new \ReflectionFunction($callable) : null;
+    }
+
+    /**
      * The handler's parameter for a route placeholder, where its type describes the path value.
      */
-    public function parameter(?\ReflectionMethod $method, string $name): ?\ReflectionParameter
+    public function parameter(?\ReflectionFunctionAbstract $method, string $name): ?\ReflectionParameter
     {
         foreach ($method?->getParameters() ?? [] as $parameter) {
             if ($parameter->getName() !== $name) {

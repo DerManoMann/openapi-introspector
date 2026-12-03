@@ -6,6 +6,9 @@ use OpenApi\Spec as OA;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Radebatz\OpenApi\Introspector\Routing\Slim\SlimAdapter;
+
+use function Radebatz\OpenApi\Introspector\Tests\Fixtures\greet;
+
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\PingController;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\TypedController;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\UsersController;
@@ -65,11 +68,17 @@ final class SlimAdapterTest extends TestCase
         $app->get('/invokable', PingController::class);
         $app->get('/instance', new PingController());
         $app->get('/closure', static fn (): string => 'pong');
+        $app->get('/function', 'Radebatz\\OpenApi\\Introspector\\Tests\\Fixtures\\greet');
+        $app->get('/first-class', greet(...));
 
         $names = [];
         foreach ($this->operations($app) as $operation) {
             $reflector = $operation->getReflector();
-            $names[$operation->path] = $reflector instanceof \ReflectionMethod ? $reflector->getName() : null;
+            $names[$operation->path] = match (true) {
+                $reflector instanceof \ReflectionMethod => $reflector->getName(),
+                $reflector instanceof \ReflectionFunction => str_contains($reflector->getName(), '{closure') ? 'closure' : $reflector->getShortName(),
+                default => null,
+            };
         }
 
         $this->assertSame([
@@ -78,7 +87,9 @@ final class SlimAdapterTest extends TestCase
             '/double-colon' => 'index',
             '/invokable' => '__invoke',
             '/instance' => '__invoke',
-            '/closure' => null,
+            '/closure' => 'closure',
+            '/function' => 'greet',
+            '/first-class' => 'greet',
         ], $names);
     }
 
