@@ -91,6 +91,7 @@ class ValidationRules
             }
         }
 
+        /** @var array{items?: OA\Schema, properties?: array<string, OA\Schema>, required?: list<string>|null, type?: string, format?: string, nullable?: true, enum?: list<int|float|string>, minLength?: int, maxLength?: int, minimum?: int|float, maximum?: int|float, minItems?: int, maxItems?: int} $arguments */
         $arguments = [];
         $children = $this->group($entries);
         if (isset($children['*'])) {
@@ -135,19 +136,21 @@ class ValidationRules
         // the size rules measure a string's length, a number's value and an array's items, so
         // without a type they say nothing
         [$min, $max] = $this->bounds($rules);
-        $bounded = match ($type ?? $arguments['type'] ?? null) {
-            'string' => ['minLength', 'maxLength'],
-            'integer', 'number' => ['minimum', 'maximum'],
-            'array' => ['minItems', 'maxItems'],
-            default => null,
-        };
-        if ($bounded !== null) {
-            $integral = $bounded[0] !== 'minimum';
+        $measured = $type ?? $arguments['type'] ?? null;
+        if ($measured === 'integer' || $measured === 'number') {
             if ($min !== null) {
-                $arguments[$bounded[0]] = $integral ? (int) $min : $this->number($min);
+                $arguments['minimum'] = $this->number($min);
             }
             if ($max !== null) {
-                $arguments[$bounded[1]] = $integral ? (int) $max : $this->number($max);
+                $arguments['maximum'] = $this->number($max);
+            }
+        } elseif ($measured === 'string' || $measured === 'array') {
+            [$lower, $upper] = $measured === 'string' ? ['minLength', 'maxLength'] : ['minItems', 'maxItems'];
+            if ($min !== null) {
+                $arguments[$lower] = (int) $min;
+            }
+            if ($max !== null) {
+                $arguments[$upper] = (int) $max;
             }
         }
 

@@ -225,7 +225,9 @@ final class InventoryCommandTest extends TestCase
     public function testWithoutL5SwaggerFollowsTheSettings(): void
     {
         $this->app['config']->set('l5-swagger', null);
-        defined('INVENTORY_TITLE') || define('INVENTORY_TITLE', 'Orders');
+        if (!defined('INVENTORY_TITLE')) {
+            define('INVENTORY_TITLE', 'Orders');
+        }
         $this->app['config']->set('openapi-introspector.sources', [__DIR__ . '/../../Fixtures/Inventory']);
 
         $this->inventory()
