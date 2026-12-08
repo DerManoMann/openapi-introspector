@@ -135,7 +135,9 @@ class InventoryCommand extends Command
 
         // attributes may use them, and a class that cannot be loaded is skipped
         foreach ($documentation?->constants() ?? [] as $name => $value) {
-            defined($name) || define($name, $value);
+            if (!defined($name)) {
+                define($name, $value);
+            }
         }
 
         $settings = $documentation instanceof Documentation ? null : $this->settings();
