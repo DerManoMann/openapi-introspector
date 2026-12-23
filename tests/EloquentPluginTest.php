@@ -8,10 +8,13 @@ use OpenApi\Spec as OA;
 use OpenApi\Specification;
 use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\RequiresMethod;
+use Psr\Log\AbstractLogger;
 use Radebatz\OpenApi\Introspector\EloquentPlugin;
+use Radebatz\OpenApi\Introspector\Schemas\Eloquent\ModelResolver;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\Eloquent\Bare;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\Eloquent\Broken;
 use Radebatz\OpenApi\Introspector\Tests\Fixtures\Eloquent\ModelController;
+use Radebatz\OpenApi\Introspector\Tests\Fixtures\Eloquent\Unmakeable;
 
 /**
  * Eloquent models in a booted Laravel application, as an artisan command sees them.
@@ -47,7 +50,7 @@ final class EloquentPluginTest extends TestCase
     {
         $schema = $this->document()['components']['schemas']['Member'];
 
-        $this->assertSame(['id', 'name', 'email', 'is_admin', 'status', 'settings', 'created_at', 'joined_on', 'legacy_id', 'rank', 'initials', 'plain_password', 'score', 'display_name'], array_keys($schema['properties']));
+        $this->assertSame(['id', 'name', 'email', 'is_admin', 'status', 'settings', 'created_at', 'joined_on', 'legacy_id', 'rank', 'initials', 'plain_password', 'score', 'display_name', 'code'], array_keys($schema['properties']));
         $this->assertSame(['type' => 'integer', 'description' => "The member's key"], $schema['properties']['id']);
         $this->assertSame(['type' => ['string', 'null']], $schema['properties']['email']);
         $this->assertSame(['type' => 'boolean'], $schema['properties']['is_admin'], 'the cast wins over the tag');
@@ -84,6 +87,7 @@ final class EloquentPluginTest extends TestCase
         $this->assertSame(['type' => 'string', 'readOnly' => true], $properties['initials'], 'an untyped accessor keeps its tag');
         $this->assertSame(['type' => 'string', 'writeOnly' => true], $properties['plain_password']);
         $this->assertSame(['type' => 'string', 'readOnly' => true], $properties['display_name'], 'typed by the accessor closure');
+        $this->assertSame(['type' => ['integer', 'string'], 'readOnly' => true], $properties['code'], 'a union return type');
     }
 
     public function testVisibleInheritedTagsAndAnOldStyleAccessor(): void
@@ -100,7 +104,9 @@ final class EloquentPluginTest extends TestCase
     {
         $schemas = $this->document()['components']['schemas'];
 
-        $this->assertSame(['label', 'id'], array_keys($schemas['Broken']['properties']), 'a throwing accessor leaves its tag');
+        $this->assertSame(['label', 'id', 'note', 'secret'], array_keys($schemas['Broken']['properties']), 'a throwing accessor leaves its tag');
+        $this->assertSame(['readOnly' => true], $schemas['Broken']['properties']['note'], 'a method that is no accessor');
+        $this->assertSame(['readOnly' => true], $schemas['Broken']['properties']['secret'], 'an accessor with no getter');
         $this->assertSame(['type' => 'string'], $schemas['Broken']['properties']['label']);
         $this->assertSame(['id'], array_keys($schemas['Bare']['properties']), 'the key cast');
         $this->assertSame([
@@ -109,6 +115,33 @@ final class EloquentPluginTest extends TestCase
             Broken::class . ' has a @property tag that cannot be read, left out',
             Broken::class . '::label() throws, $label typed without it: no label',
         ], $this->problems);
+    }
+
+    public function testAModelThatCannotBeMadeIsReported(): void
+    {
+        $logger = new class () extends AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->messages[] = (string) $message;
+            }
+        };
+        $resolver = new ModelResolver();
+        $resolver->setLogger($logger);
+
+        $this->assertNull($resolver->describe(Unmakeable::class));
+        $this->assertCount(1, $logger->messages);
+        $this->assertStringStartsWith('Cannot describe ' . Unmakeable::class . ': the model cannot be made: ', $logger->messages[0]);
+    }
+
+    public function testThrowsForSettings(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(EloquentPlugin::class . ' takes no settings, got "models".');
+
+        (new Builder())->withPlugins([EloquentPlugin::class => ['models' => []]]);
     }
 
     public function testAModelWithAttributesIsDescribedByThem(): void

@@ -135,7 +135,7 @@ class ModelResolver implements KeyResolverInterface, LoggerAwareInterface
      *
      * A relation is left out, and so is a tag whose type cannot be read, since it may name one.
      *
-     * @param array{string, string, Type<mixed>|null, \ReflectionClass<Model>, string}|null $tag
+     * @param array{string, string, Type|null, \ReflectionClass<Model>, string}|null $tag
      */
     protected function property(Model $model, string $name, ?array $tag, ?string $cast): ?OA\Property
     {
@@ -224,7 +224,7 @@ class ModelResolver implements KeyResolverInterface, LoggerAwareInterface
      *
      * @param class-string<Model> $class
      *
-     * @return array<string, array{string, string, Type<mixed>|null, \ReflectionClass<Model>, string}>
+     * @return array<string, array{string, string, Type|null, \ReflectionClass<Model>, string}>
      */
     protected function tags(string $class): array
     {
@@ -269,8 +269,6 @@ class ModelResolver implements KeyResolverInterface, LoggerAwareInterface
     /**
      * Whether a tag's type is a relation: a model, an Eloquent collection or a list of models, or a
      * union of them.
-     *
-     * @param Type<mixed> $type
      */
     protected function isRelation(Type $type): bool
     {

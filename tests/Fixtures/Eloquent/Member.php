@@ -32,7 +32,7 @@ class Member extends Model
 {
     protected $hidden = ['password'];
 
-    protected $appends = ['initials', 'display_name'];
+    protected $appends = ['initials', 'display_name', 'code'];
 
     protected function casts(): array
     {
@@ -54,6 +54,11 @@ class Member extends Model
     protected function rank(): Attribute
     {
         return Attribute::get(fn (): string => 'rank-' . $this->attributes['rank']);
+    }
+
+    protected function code(): Attribute
+    {
+        return Attribute::get(fn (): int|string => $this->id);
     }
 
     protected function initials(): Attribute

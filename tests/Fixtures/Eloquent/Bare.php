@@ -4,9 +4,7 @@ namespace Radebatz\OpenApi\Introspector\Tests\Fixtures\Eloquent;
 
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Nothing to describe it by.
- */
+// nothing to describe it by, not even a docblock
 class Bare extends Model
 {
 }
