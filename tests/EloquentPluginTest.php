@@ -14,7 +14,7 @@ use Radebatz\OpenApi\Introspector\Tests\Fixtures\Eloquent\ModelController;
 /**
  * Eloquent models in a booted Laravel application, as an artisan command sees them.
  */
-#[RequiresMethod(Builder::class, 'withPlugins')]
+#[RequiresMethod(OA\Property::class, 'setTypeExpression')]
 final class EloquentPluginTest extends TestCase
 {
     /**
@@ -38,14 +38,21 @@ final class EloquentPluginTest extends TestCase
     {
         $schema = $this->document()['components']['schemas']['Member'];
 
-        $this->assertSame(['id', 'name', 'email', 'is_admin', 'status', 'settings', 'created_at', 'legacy_id', 'initials', 'plain_password', 'display_name'], array_keys($schema['properties']));
+        $this->assertSame(['id', 'name', 'email', 'is_admin', 'status', 'settings', 'created_at', 'joined_on', 'legacy_id', 'initials', 'plain_password', 'display_name'], array_keys($schema['properties']));
         $this->assertSame(['type' => 'integer'], $schema['properties']['id']);
         $this->assertSame(['type' => ['string', 'null']], $schema['properties']['email']);
         $this->assertSame(['type' => 'boolean'], $schema['properties']['is_admin'], 'the cast wins over the tag');
-        $this->assertSame(['type' => 'string', 'enum' => ['active', 'banned']], $schema['properties']['status'], 'an enum cast, inline');
+        $this->assertSame(['$ref' => '#/components/schemas/Status'], $schema['properties']['status'], 'an enum cast, as a component');
+        $this->assertSame(['type' => ['string', 'null'], 'format' => 'date-time'], $schema['properties']['created_at'], "a cast keeps the tag's null");
+        $this->assertSame(['type' => ['string', 'null'], 'format' => 'date'], $schema['properties']['joined_on']);
         $this->assertEquals(['type' => 'object', 'additionalProperties' => new \stdClass()], $schema['properties']['settings']);
         $this->assertSame('object', $schema['type']);
-        $this->assertEquals(new \stdClass(), $schema['properties']['legacy_id'], 'another union is anything');
+        $this->assertSame(['type' => ['integer', 'string']], $schema['properties']['legacy_id']);
+    }
+
+    public function testAnEnumCastIsAComponent(): void
+    {
+        $this->assertSame(['type' => 'string', 'enum' => ['active', 'banned']], $this->document()['components']['schemas']['Status']);
     }
 
     public function testHiddenAttributesAndRelationsAreLeftOut(): void

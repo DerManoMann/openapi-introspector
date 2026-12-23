@@ -4,6 +4,7 @@ namespace Radebatz\OpenApi\Introspector\Schemas\Eloquent;
 
 use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use OpenApi\Assembler;
@@ -17,6 +18,10 @@ use PHPStan\PhpDocParser\Ast\PhpDoc\PropertyTagValueNode;
 use Psr\Log\LoggerAwareInterface;
 use Psr\Log\LoggerAwareTrait;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\CollectionType;
+use Symfony\Component\TypeInfo\Type\GenericType;
+use Symfony\Component\TypeInfo\Type\NullableType;
+use Symfony\Component\TypeInfo\Type\ObjectType;
 use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
 use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
 
@@ -33,6 +38,9 @@ use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
  *
  * A `@property-read` attribute is `readOnly`, a `@property-write` one `writeOnly`.
  *
+ * Each type goes to swagger-php as a type expression, read in the class that declares it, so a
+ * tag types its attribute exactly as a docblock types a property.
+ *
  * It makes the model through Laravel's container, as `model:show` does, so the application has to
  * be booted. Without it, the class is left to the next resolver, with a warning.
  */
@@ -47,7 +55,7 @@ class ModelResolver implements KeyResolverInterface, LoggerAwareInterface
 
     protected TypeContextFactory $typeContexts;
 
-    public function __construct(protected TagTypes $tagTypes = new TagTypes())
+    public function __construct(protected Casts $casts = new Casts())
     {
         $this->docBlockParser = new DocBlockParser();
         $this->typeResolver = new StringTypeResolver();
@@ -92,26 +100,31 @@ class ModelResolver implements KeyResolverInterface, LoggerAwareInterface
         $shown = static fn (string $name): bool => !in_array($name, $hidden, true) && ($visible === [] || in_array($name, $visible, true));
 
         $properties = [];
-        foreach ($this->tags($class) as $name => [$tagName, $type]) {
-            if (!$shown($name)) {
+        foreach ($this->tags($class) as $name => [$tagName, $typeExpression, $type, $declarer]) {
+            if (!$shown($name) || ($type instanceof Type && $this->isRelation($type))) {
                 continue;
             }
 
-            $schema = $this->tagTypes->schema($type);
-            if ($schema === false) {
-                // a relation
-                continue;
+            $schema = new OA\Schema(
+                readOnly: $tagName === '@property-read' ? true : null,
+                writeOnly: $tagName === '@property-write' ? true : null,
+            );
+            $property = new OA\Property(property: $name, schema: $schema);
+            $property->setReflector($declarer);
+
+            $cast = array_key_exists($name, $casts) ? $this->casts->typeOf($casts[$name]) : null;
+            if ($cast !== null) {
+                [$typeExpression, $schema->format] = $cast;
+                if ($type instanceof NullableType) {
+                    $typeExpression .= '|null';
+                }
+            } elseif (!$type instanceof Type) {
+                // a type the tag does not give, or one that cannot be read
+                $typeExpression = null;
             }
 
-            $cast = array_key_exists($name, $casts) ? $this->tagTypes->cast($casts[$name], $schema?->nullable === true) : null;
-            $schema = $cast ?? $schema ?? new OA\Schema();
-            match ($tagName) {
-                '@property-read' => $schema->readOnly = true,
-                '@property-write' => $schema->writeOnly = true,
-                default => null,
-            };
-
-            $properties[$name] = new OA\Property(property: $name, schema: $schema);
+            $property->setTypeExpression($typeExpression);
+            $properties[$name] = $property;
         }
 
         foreach ($model->getAppends() as $name) {
@@ -150,12 +163,10 @@ class ModelResolver implements KeyResolverInterface, LoggerAwareInterface
                 if ($attribute instanceof Attribute && $attribute->get instanceof \Closure) {
                     $returnType = (new \ReflectionFunction($attribute->get))->getReturnType();
                     if ($returnType instanceof \ReflectionType) {
-                        $schema = $this->tagTypes->schema($this->typeResolver->resolve((string) $returnType, $this->typeContexts->createFromClassName($model::class)));
-                        if ($schema instanceof OA\Schema) {
-                            $schema->readOnly = true;
+                        $property = new OA\Property(property: $name, schema: new OA\Schema(readOnly: true));
+                        $property->setReflector(new \ReflectionClass($model));
 
-                            return new OA\Property(property: $name, schema: $schema);
-                        }
+                        return $property->setTypeExpression($this->typeExpression($returnType));
                     }
                 }
             }
@@ -169,7 +180,10 @@ class ModelResolver implements KeyResolverInterface, LoggerAwareInterface
      *
      * @param class-string<Model> $class
      *
-     * @return array<string, array{string, Type<mixed>|null}> the tag name and the type, `null` where it cannot be read
+     * @return array<string, array{string, string, Type<mixed>|null, \ReflectionClass<Model>}> the tag name, its type as
+     *                                                                                         written, that type read (`null`
+     *                                                                                         where it cannot be), and the
+     *                                                                                         class declaring the tag
      */
     protected function tags(string $class): array
     {
@@ -198,10 +212,45 @@ class ModelResolver implements KeyResolverInterface, LoggerAwareInterface
                     $type = null;
                 }
 
-                $tags[$name] = [$tag->name, $type];
+                $tags[$name] = [$tag->name, (string) $tag->value->type, $type, $reflector];
             }
         }
 
         return $tags;
+    }
+
+    /**
+     * Whether a tag's type is a relation: a model, or a collection of models, alone or nullable.
+     *
+     * @param Type<mixed> $type
+     */
+    protected function isRelation(Type $type): bool
+    {
+        // `Collection<int, Post>` comes as a collection of a generic of the class
+        while ($type instanceof NullableType || $type instanceof GenericType || $type instanceof CollectionType) {
+            $type = $type->getWrappedType();
+        }
+
+        return $type instanceof ObjectType && (is_a($type->getClassName(), Model::class, true) || is_a($type->getClassName(), Collection::class, true));
+    }
+
+    /**
+     * A declared PHP type as a type expression, each class name fully qualified.
+     */
+    protected function typeExpression(\ReflectionType $type): string
+    {
+        if ($type instanceof \ReflectionNamedType) {
+            $name = $type->isBuiltin() || in_array($type->getName(), ['self', 'static'], true) ? $type->getName() : '\\' . $type->getName();
+
+            return $type->allowsNull() && $name !== 'mixed' && $name !== 'null' ? $name . '|null' : $name;
+        }
+
+        $glue = $type instanceof \ReflectionIntersectionType ? '&' : '|';
+        $members = array_map(
+            fn (\ReflectionType $member): string => $member instanceof \ReflectionIntersectionType ? '(' . $this->typeExpression($member) . ')' : $this->typeExpression($member),
+            $type instanceof \ReflectionUnionType || $type instanceof \ReflectionIntersectionType ? $type->getTypes() : [],
+        );
+
+        return implode($glue, $members);
     }
 }

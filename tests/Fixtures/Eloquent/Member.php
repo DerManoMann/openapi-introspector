@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string               $status
  * @property array<string, mixed> $settings
  * @property Carbon|null          $created_at
+ * @property Carbon|null          $joined_on
  * @property int|string           $legacy_id
  * @property-read string              $initials
  * @property-write string             $plain_password
@@ -36,6 +37,7 @@ class Member extends Model
             'is_admin' => 'boolean',
             'status' => Status::class,
             'created_at' => 'datetime',
+            'joined_on' => 'date',
         ];
     }
 
