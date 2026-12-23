@@ -5,6 +5,7 @@ namespace Radebatz\OpenApi\Introspector\Tests\Routing\Laravel;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
+use Laravel\SerializableClosure\SerializableClosure;
 use OpenApi\Spec as OA;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -122,6 +123,34 @@ final class LaravelAdapterTest extends TestCase
         $route->setAction(['uses' => substr($route->getAction('uses'), 0, 80)] + $route->getAction());
 
         [$ping] = $this->operations(new LaravelAdapter($router, logger: $logger));
+
+        $this->assertNull($ping->getReflector());
+        $this->assertCount(1, $logger->messages);
+        $this->assertStringStartsWith('Cannot read the cached closure of ping: ', $logger->messages[0]);
+    }
+
+    public function testACachedClosureSignedWithAnotherKeyIsReported(): void
+    {
+        $logger = new class () extends AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->messages[] = (string) $message;
+            }
+        };
+        $router = new Router(new Dispatcher());
+        $route = $router->get('ping', static fn (): string => 'pong');
+        SerializableClosure::setSecretKey('the key the cache was written with');
+        $route->setAction(['uses' => serialize(new SerializableClosure($route->getAction('uses')))] + $route->getAction());
+        SerializableClosure::setSecretKey('another key');
+
+        try {
+            [$ping] = $this->operations(new LaravelAdapter($router, logger: $logger));
+        } finally {
+            SerializableClosure::setSecretKey(null);
+        }
 
         $this->assertNull($ping->getReflector());
         $this->assertCount(1, $logger->messages);
