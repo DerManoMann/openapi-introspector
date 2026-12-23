@@ -51,14 +51,17 @@ class ModelResolver implements KeyResolverInterface, LoggerAwareInterface
     use KeyResolverTrait;
     use LoggerAwareTrait;
 
+    protected Casts $casts;
+
     protected DocBlockParser $docBlockParser;
 
     protected StringTypeResolver $typeResolver;
 
     protected TypeContextFactory $typeContexts;
 
-    public function __construct(protected Casts $casts = new Casts())
+    public function __construct()
     {
+        $this->casts = new Casts();
         $this->docBlockParser = new DocBlockParser();
         $this->typeResolver = new StringTypeResolver();
         $this->typeContexts = new TypeContextFactory($this->typeResolver);

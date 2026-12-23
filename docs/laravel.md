@@ -244,7 +244,8 @@ schema is made of what the model's JSON holds:
 * **`$hidden` and `$visible`**, which leave attributes out
 
 The attributes a model's table gives it are known only from its tags, so a model without any is
-reported. A tag naming a model, a collection of models or a union of them is a relation. The JSON
+reported. A `*_count` tag is kept, though the JSON holds the count only where the query asked for
+it with `withCount()`. A tag naming a model, a collection of models or a union of them is a relation. The JSON
 holds a relation only when it is loaded, so it is left out, and so is a tag whose type cannot be
 read. Models are made through Laravel's container. A model that cannot be made is reported, and
 left to swagger-php.
