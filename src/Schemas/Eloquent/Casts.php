@@ -11,25 +11,22 @@ namespace Radebatz\OpenApi\Introspector\Schemas\Eloquent;
 class Casts
 {
     /**
-     * The type expression and format for a cast, or `null` where the cast says no more than the tag.
-     *
-     * @return array{string, string|null}|null
+     * The type expression for a cast, or `null` where the cast says no more than the tag.
      */
-    public function typeOf(string $cast): ?array
+    public function typeOf(string $cast): ?string
     {
         [$name] = explode(':', $cast, 2);
-        // a format of its own makes the date a plain string
-        $formatted = str_contains($cast, ':');
 
         return match (strtolower($name)) {
-            'int', 'integer', 'timestamp' => ['int', null],
-            'real', 'float', 'double' => ['float', null],
-            'decimal', 'string', 'hashed' => ['string', null],
-            'bool', 'boolean' => ['bool', null],
-            'object' => ['object', null],
-            'date', 'immutable_date' => ['string', $formatted ? null : 'date'],
-            'datetime', 'immutable_datetime', 'custom_datetime', 'immutable_custom_datetime' => $formatted ? ['string', null] : ['\\' . \DateTimeInterface::class, null],
-            default => is_a($name, \BackedEnum::class, true) ? ['\\' . ltrim($name, '\\'), null] : null,
+            'int', 'integer', 'timestamp' => 'int',
+            'real', 'float', 'double' => 'float',
+            'decimal', 'string', 'hashed' => 'string',
+            'bool', 'boolean' => 'bool',
+            'object' => 'object',
+            // `serializeDate()` writes a date as a date-time, and a format of its own as a plain string
+            'date', 'immutable_date', 'datetime', 'immutable_datetime' => str_contains($cast, ':') ? 'string' : '\\' . \DateTimeInterface::class,
+            'custom_datetime', 'immutable_custom_datetime' => 'string',
+            default => is_a($name, \BackedEnum::class, true) ? '\\' . ltrim($name, '\\') : null,
         };
     }
 }

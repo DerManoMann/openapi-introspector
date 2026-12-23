@@ -20,4 +20,14 @@ class ModelController
     public function described(): void
     {
     }
+
+    #[OA\Operation\Get(path: '/bare', operationId: 'getBare', responses: [new OA\Response(response: 200, description: 'OK', content: new OA\Schema(ref: Bare::class))])]
+    public function bare(): void
+    {
+    }
+
+    #[OA\Operation\Get(path: '/broken', operationId: 'getBroken', responses: [new OA\Response(response: 200, description: 'OK', content: new OA\Schema(ref: Broken::class))])]
+    public function broken(): void
+    {
+    }
 }

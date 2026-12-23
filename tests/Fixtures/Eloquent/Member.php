@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 /**
  * The tags ide-helper writes, with casts that disagree with some of them.
  *
- * @property int                  $id
+ * @property int                  $id         The member's key
  * @property string               $name
  * @property string|null          $email
  * @property string               $password
@@ -20,10 +20,13 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null          $created_at
  * @property Carbon|null          $joined_on
  * @property int|string           $legacy_id
+ * @property int                  $rank
  * @property-read string              $initials
  * @property-write string             $plain_password
  * @property-read Collection<int, Article> $articles
  * @property-read Team|null           $team
+ * @property-read Collection|Article[] $drafts
+ * @property-read Article|Team|null    $owner
  */
 class Member extends Model
 {
@@ -38,12 +41,19 @@ class Member extends Model
             'status' => Status::class,
             'created_at' => 'datetime',
             'joined_on' => 'date',
+            'rank' => 'integer',
+            'score' => 'float',
         ];
     }
 
     protected function displayName(): Attribute
     {
         return Attribute::get(fn (): string => ucfirst((string) $this->name));
+    }
+
+    protected function rank(): Attribute
+    {
+        return Attribute::get(fn (): string => 'rank-' . $this->attributes['rank']);
     }
 
     protected function initials(): Attribute

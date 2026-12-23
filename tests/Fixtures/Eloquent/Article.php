@@ -11,12 +11,20 @@ namespace Radebatz\OpenApi\Introspector\Tests\Fixtures\Eloquent;
  */
 class Article extends Record
 {
-    protected $visible = ['id', 'title', 'body', 'word_count'];
+    protected $visible = ['id', 'title', 'body', 'word_count', 'summary'];
 
-    protected $appends = ['word_count'];
+    protected $appends = ['word_count', 'summary'];
 
     public function getWordCountAttribute(): int
     {
         return str_word_count((string) $this->body);
+    }
+
+    /**
+     * @return string
+     */
+    public function getSummaryAttribute()
+    {
+        return substr((string) $this->body, 0, 20);
     }
 }
