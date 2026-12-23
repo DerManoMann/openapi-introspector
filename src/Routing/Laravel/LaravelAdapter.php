@@ -5,9 +5,15 @@ namespace Radebatz\OpenApi\Introspector\Routing\Laravel;
 use Illuminate\Contracts\Routing\UrlRoutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Routing\Route;
+use Illuminate\Routing\RouteAction;
 use Illuminate\Routing\RouteCollectionInterface;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Str;
+use Laravel\SerializableClosure\SerializableClosure;
+use Laravel\SerializableClosure\Serializers\Native;
+use Laravel\SerializableClosure\Serializers\Signed;
+use Laravel\SerializableClosure\Support\SelfReference;
+use Laravel\SerializableClosure\UnsignedSerializableClosure;
 use OpenApi\Spec as OA;
 use Psr\Log\LoggerInterface;
 use Radebatz\OpenApi\Introspector\Routing\ConfigurableAdapterInterface;
@@ -25,7 +31,9 @@ use Symfony\Component\HttpFoundation\Response;
  * It takes the router, its route collection, or any iterable of routes, so a caller that wants
  * only some of them filters first and hands over what is left. A `prefix` comes off every route
  * path that starts with it, for a document whose paths are relative to a server URL carrying it.
- * The logger hears about a form request whose rules cannot be read.
+ * The logger hears about a form request whose rules cannot be read, and about closure routes read
+ * from a cached route table: Laravel keeps a closure's code there, but not its docblock, so such a
+ * route has its parameters, body and responses, and no summary or description.
  *
  * {@see fromConfig()} creates it from plain settings, reading the routes from the application's
  * container, for configuration that names it by class.
@@ -156,12 +164,19 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
             default => $this->routes,
         };
 
+        $cached = 0;
         foreach ($routes as $route) {
             if ($route->isFallback) {
                 continue;
             }
 
-            $reflector = $this->handler->reflectHandler($route->getAction('uses'));
+            $uses = $route->getAction('uses');
+            if (RouteAction::containsSerializedClosure($route->getAction())) {
+                $uses = $this->unserializeClosure($route);
+                $cached += $uses instanceof \Closure ? 1 : 0;
+            }
+
+            $reflector = $this->handler->reflectHandler($uses);
             $name = $this->nameAsOperationId ? $route->getName() : null;
             $input = $this->input($reflector, $route);
             $middleware = $this->routeMiddleware($route);
@@ -186,6 +201,39 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
                 }
             }
         }
+
+        if ($cached > 0) {
+            $this->logger?->warning(sprintf('%d closure routes come from the route cache, which keeps no docblock: they have no summary or description', $cached));
+        }
+    }
+
+    /**
+     * The closure a cached route table holds as a string, unserialized with the classes Laravel
+     * allows when it runs the route. `null` where it cannot be, with a warning.
+     */
+    private function unserializeClosure(Route $route): ?\Closure
+    {
+        try {
+            // a cache that does not unserialize raises a notice and gives `false`; the warning below says it
+            $closure = @unserialize($route->getAction('uses'), ['allowed_classes' => [
+                SerializableClosure::class,
+                UnsignedSerializableClosure::class,
+                Native::class,
+                Signed::class,
+                SelfReference::class,
+            ]]);
+            if ($closure instanceof SerializableClosure || $closure instanceof UnsignedSerializableClosure) {
+                return $closure->getClosure();
+            }
+
+            $reason = error_get_last()['message'] ?? 'not a serialized closure';
+        } catch (\Throwable $throwable) {
+            $reason = $throwable->getMessage();
+        }
+
+        $this->logger?->warning(sprintf('Cannot read the cached closure of %s: %s', $route->uri(), $reason));
+
+        return null;
     }
 
     /**

@@ -75,6 +75,59 @@ final class LaravelAdapterTest extends TestCase
         $this->assertTrue($reflector->isClosure());
     }
 
+    public function testACachedClosureRouteKeepsItsSignatureAndIsReported(): void
+    {
+        $logger = new class () extends AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->messages[] = (string) $message;
+            }
+        };
+        $router = new Router(new Dispatcher());
+        $router->post('posts/{post}', static fn (StorePostRequest $request, Post $post): null => null);
+        $router->get('ping', static fn (): string => 'pong');
+        $router->get('users', [UsersController::class, 'index']);
+        // what `route:cache` stores
+        foreach ($router->getRoutes()->getRoutes() as $route) {
+            $route->prepareForSerialization();
+        }
+
+        [$update, $ping, $users] = $this->operations(new LaravelAdapter($router, logger: $logger));
+
+        $this->assertInstanceOf(\ReflectionFunction::class, $ping->getReflector());
+        $this->assertInstanceOf(OA\RequestBody::class, $update->requestBody);
+        $this->assertSame([404, 422], array_map(static fn (OA\Response $response): int|string|null => $response->response, $update->responses ?? []));
+        $this->assertInstanceOf(\ReflectionMethod::class, $users->getReflector());
+        $this->assertSame(['2 closure routes come from the route cache, which keeps no docblock: they have no summary or description'], $logger->messages);
+    }
+
+    public function testACachedClosureThatCannotBeReadIsReported(): void
+    {
+        $logger = new class () extends AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->messages[] = (string) $message;
+            }
+        };
+        $router = new Router(new Dispatcher());
+        $route = $router->get('ping', static fn (): string => 'pong');
+        $route->prepareForSerialization();
+        // a cache written by a different serializer
+        $route->setAction(['uses' => substr($route->getAction('uses'), 0, 80)] + $route->getAction());
+
+        [$ping] = $this->operations(new LaravelAdapter($router, logger: $logger));
+
+        $this->assertNull($ping->getReflector());
+        $this->assertCount(1, $logger->messages);
+        $this->assertStringStartsWith('Cannot read the cached closure of ping: ', $logger->messages[0]);
+    }
+
     public function testAWhereBecomesTheParameterPattern(): void
     {
         $router = new Router(new Dispatcher());
