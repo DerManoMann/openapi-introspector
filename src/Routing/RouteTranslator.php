@@ -25,9 +25,9 @@ use OpenApi\Spec as OA;
  *
  * @internal
  */
-final class RouteTranslator extends AbstractAttributeTranslator
+class RouteTranslator extends AbstractAttributeTranslator
 {
-    public function __construct(private readonly RouteIntrospector $introspector)
+    public function __construct(protected readonly RouteIntrospector $introspector)
     {
     }
 
@@ -108,7 +108,7 @@ final class RouteTranslator extends AbstractAttributeTranslator
      *
      * @param list<int> $indexes
      */
-    private function sharedPath(array $indexes): ?string
+    protected function sharedPath(array $indexes): ?string
     {
         $routes = $this->introspector->routes();
         $paths = array_unique(array_map(static fn (int $index): ?string => $routes->operation($index)->path, $indexes));
@@ -121,7 +121,7 @@ final class RouteTranslator extends AbstractAttributeTranslator
      *
      * @return list<string>
      */
-    private function methodsOf(array $indexes): array
+    protected function methodsOf(array $indexes): array
     {
         $routes = $this->introspector->routes();
 

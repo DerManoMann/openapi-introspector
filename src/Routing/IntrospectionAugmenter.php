@@ -17,11 +17,11 @@ use Psr\Log\LoggerAwareTrait;
  *
  * @internal
  */
-final class IntrospectionAugmenter implements PipeInterface, LoggerAwareInterface
+class IntrospectionAugmenter implements PipeInterface, LoggerAwareInterface
 {
     use LoggerAwareTrait;
 
-    public function __construct(private readonly RouteIntrospector $introspector)
+    public function __construct(protected readonly RouteIntrospector $introspector)
     {
     }
 

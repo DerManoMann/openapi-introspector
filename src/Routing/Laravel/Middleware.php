@@ -60,7 +60,7 @@ class Middleware
      * @param array<string, int> $statuses middleware name or class → status code
      */
     public function __construct(
-        private readonly array $statuses = self::DEFAULTS,
+        protected readonly array $statuses = self::DEFAULTS,
     ) {
     }
 
