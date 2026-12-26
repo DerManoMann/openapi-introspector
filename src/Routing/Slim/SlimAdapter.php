@@ -19,17 +19,17 @@ use Slim\Interfaces\RouteInterface;
  * them filters first and hands over what is left. A `prefix` comes off every route path that
  * starts with it, for a document whose paths are relative to a server URL carrying it.
  */
-final readonly class SlimAdapter implements AdapterInterface
+readonly class SlimAdapter implements AdapterInterface
 {
     /**
      * @param RouteCollectorInterface|iterable<RouteInterface> $routes
      */
     public function __construct(
-        private RouteCollectorInterface|iterable $routes,
-        private bool $nameAsOperationId = false,
-        private Handler $handler = new Handler(),
-        private Constraint $constraint = new Constraint(),
-        private string $prefix = '',
+        protected RouteCollectorInterface|iterable $routes,
+        protected bool $nameAsOperationId = false,
+        protected Handler $handler = new Handler(),
+        protected Constraint $constraint = new Constraint(),
+        protected string $prefix = '',
     ) {
     }
 
@@ -62,7 +62,7 @@ final readonly class SlimAdapter implements AdapterInterface
     /**
      * @return list<string>
      */
-    private function methods(RouteInterface $route): array
+    protected function methods(RouteInterface $route): array
     {
         $methods = array_map(strtolower(...), $route->getMethods());
 
@@ -80,7 +80,7 @@ final readonly class SlimAdapter implements AdapterInterface
      *
      * @return list<string>
      */
-    private static function expand(string $pattern): array
+    protected static function expand(string $pattern): array
     {
         $open = null;
         $close = null;
@@ -113,7 +113,7 @@ final readonly class SlimAdapter implements AdapterInterface
      *
      * @return array{string, array<string, string|null>} the path with plain placeholders, and each parameter's constraint
      */
-    private function parse(string $pattern): array
+    protected function parse(string $pattern): array
     {
         $parameters = [];
         $path = (string) preg_replace_callback(
@@ -134,7 +134,7 @@ final readonly class SlimAdapter implements AdapterInterface
      *
      * @return list<OA\Parameter>|null
      */
-    private function parameters(array $parameters, ?\ReflectionFunctionAbstract $handler): ?array
+    protected function parameters(array $parameters, ?\ReflectionFunctionAbstract $handler): ?array
     {
         $result = [];
         foreach ($parameters as $name => $pattern) {

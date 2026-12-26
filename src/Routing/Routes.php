@@ -14,22 +14,22 @@ use Radebatz\OpenApi\Introspector\Routing\Inventory\Entry;
  *
  * @internal
  */
-final class Routes
+class Routes
 {
     /** @var list<OA\Operation> */
-    private array $operations = [];
+    protected array $operations = [];
 
     /** @var list<class-string> */
-    private array $adapters = [];
+    protected array $adapters = [];
 
     /** @var array<string, list<int>> */
-    private array $handlers = [];
+    protected array $handlers = [];
 
     /** @var array<string, int> */
-    private array $keys = [];
+    protected array $keys = [];
 
     /** @var array<string, list<int>> */
-    private array $shapes = [];
+    protected array $shapes = [];
 
     /**
      * @param iterable<AdapterInterface> $adapters

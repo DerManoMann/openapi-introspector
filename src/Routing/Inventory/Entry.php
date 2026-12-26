@@ -7,7 +7,7 @@ use Radebatz\OpenApi\Introspector\Routing\Status;
 /**
  * One operation, by method and path, and how it reached the document.
  */
-final readonly class Entry
+readonly class Entry
 {
     /**
      * @param class-string|null $adapter the adapter that yielded the operation, if one did

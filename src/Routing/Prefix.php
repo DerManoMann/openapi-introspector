@@ -11,7 +11,7 @@ namespace Radebatz\OpenApi\Introspector\Routing;
  *
  * @internal
  */
-final class Prefix
+class Prefix
 {
     public static function strip(string $prefix, string $path): string
     {

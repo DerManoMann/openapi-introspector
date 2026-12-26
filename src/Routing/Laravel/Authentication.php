@@ -33,9 +33,9 @@ class Authentication
      * @param list<string>              $names   middleware names or classes that authenticate
      */
     public function __construct(
-        private readonly array $schemes = [],
-        private readonly string|\Closure $default = 'web',
-        private readonly array $names = ['auth'],
+        protected readonly array $schemes = [],
+        protected readonly string|\Closure $default = 'web',
+        protected readonly array $names = ['auth'],
     ) {
     }
 

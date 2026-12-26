@@ -10,10 +10,10 @@ use Radebatz\OpenApi\Introspector\Routing\Inventory\Entry;
  * Built while the adapters run rather than read off the finished document, because there an
  * operation the framework routes and one only attributes describe look the same.
  */
-final class Inventory
+class Inventory
 {
     /** @var array<string, Entry> */
-    private array $entries = [];
+    protected array $entries = [];
 
     /**
      * Records an entry; the first entry for a method and path is kept and later ones ignored.

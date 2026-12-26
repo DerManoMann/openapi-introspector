@@ -29,22 +29,24 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * {@see fromConfig()} creates it from plain settings, reading the routes from the application's
  * container, for configuration that names it by class.
+ *
+ * @phpstan-consistent-constructor
  */
-final readonly class LaravelAdapter implements ConfigurableAdapterInterface
+readonly class LaravelAdapter implements ConfigurableAdapterInterface
 {
     /**
      * @param Router|RouteCollectionInterface|iterable<Route> $routes
      */
     public function __construct(
-        private Router|RouteCollectionInterface|iterable $routes,
-        private bool $nameAsOperationId = false,
-        private Handler $handler = new Handler(),
-        private Constraint $constraint = new Constraint(),
-        private string $prefix = '',
-        private ValidationRules $rules = new ValidationRules(),
-        private ?LoggerInterface $logger = null,
-        private Authentication $authentication = new Authentication(),
-        private Middleware $middleware = new Middleware(),
+        protected Router|RouteCollectionInterface|iterable $routes,
+        protected bool $nameAsOperationId = false,
+        protected Handler $handler = new Handler(),
+        protected Constraint $constraint = new Constraint(),
+        protected string $prefix = '',
+        protected ValidationRules $rules = new ValidationRules(),
+        protected ?LoggerInterface $logger = null,
+        protected Authentication $authentication = new Authentication(),
+        protected Middleware $middleware = new Middleware(),
     ) {
     }
 
@@ -118,7 +120,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
             }
         }
 
-        return new self(
+        return new static(
             new LazyRoutes(static fn (): array => $source->routes($middleware)),
             nameAsOperationId: $nameAsOperationId,
             prefix: $prefix,
@@ -130,14 +132,14 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
     /**
      * @param class-string $class
      */
-    private static function creatable(string $class): bool
+    protected static function creatable(string $class): bool
     {
         $reflector = new \ReflectionClass($class);
 
         return $reflector->isInstantiable() && ($reflector->getConstructor()?->getNumberOfRequiredParameters() ?? 0) === 0;
     }
 
-    private static function invalid(string $name, mixed $value, string $expected): \InvalidArgumentException
+    protected static function invalid(string $name, mixed $value, string $expected): \InvalidArgumentException
     {
         return new \InvalidArgumentException(sprintf(
             'Invalid value %s for the "%s" setting of %s. Expected %s.',
@@ -191,7 +193,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
     /**
      * @return list<string>
      */
-    private function methods(Route $route): array
+    protected function methods(Route $route): array
     {
         $methods = array_map(strtolower(...), $route->methods());
 
@@ -208,7 +210,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
      *
      * @return iterable<array{string, list<string>}> path and the parameters on it
      */
-    private function paths(Route $route): iterable
+    protected function paths(Route $route): iterable
     {
         $uri = '/' . ltrim($route->uri(), '/');
         preg_match_all('/\{(\w+)\??\}/', $uri, $matches);
@@ -234,7 +236,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
      *
      * @return list<OA\Parameter>|null
      */
-    private function parameters(array $names, array $wheres, ?\ReflectionFunctionAbstract $handler, array $query): ?array
+    protected function parameters(array $names, array $wheres, ?\ReflectionFunctionAbstract $handler, array $query): ?array
     {
         $parameters = [];
         foreach ($names as $name) {
@@ -254,7 +256,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
     /**
      * @param array<string, array{OA\Schema, bool}> $fields
      */
-    private function requestBody(array $fields): ?OA\RequestBody
+    protected function requestBody(array $fields): ?OA\RequestBody
     {
         if ($fields === []) {
             return null;
@@ -281,7 +283,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
      *
      * @return list<OA\Response>|null
      */
-    private function responses(array $names, ?\ReflectionFunctionAbstract $handler, bool $validates, bool $authenticates, array $statuses): ?array
+    protected function responses(array $names, ?\ReflectionFunctionAbstract $handler, bool $validates, bool $authenticates, array $statuses): ?array
     {
         $codes = $statuses;
         if ($authenticates) {
@@ -311,7 +313,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
      *
      * @return list<mixed>
      */
-    private function routeMiddleware(Route $route): array
+    protected function routeMiddleware(Route $route): array
     {
         try {
             $middleware = $route->gatherMiddleware();
@@ -332,7 +334,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
      *
      * @return array<string, array{OA\Schema, bool}>|null
      */
-    private function input(?\ReflectionFunctionAbstract $handler, Route $route): ?array
+    protected function input(?\ReflectionFunctionAbstract $handler, Route $route): ?array
     {
         foreach ($handler?->getParameters() ?? [] as $parameter) {
             $type = $parameter->getType();
@@ -377,7 +379,7 @@ final readonly class LaravelAdapter implements ConfigurableAdapterInterface
      * not change that: Laravel only skips binding where an optional placeholder is absent, and
      * then the placeholder is not on the path asked about.
      */
-    private function isBound(?\ReflectionFunctionAbstract $handler, string $name): bool
+    protected function isBound(?\ReflectionFunctionAbstract $handler, string $name): bool
     {
         foreach ($handler?->getParameters() ?? [] as $parameter) {
             if ($parameter->getName() !== $name && Str::snake($parameter->getName()) !== $name) {

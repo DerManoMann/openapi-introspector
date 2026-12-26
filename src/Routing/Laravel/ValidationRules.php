@@ -14,7 +14,7 @@ use OpenApi\Spec as OA;
  */
 class ValidationRules
 {
-    private const TYPES = [
+    protected const TYPES = [
         'string' => 'string',
         'integer' => 'integer',
         'numeric' => 'number',
@@ -23,7 +23,7 @@ class ValidationRules
         'date' => 'string',
     ];
 
-    private const FORMATS = [
+    protected const FORMATS = [
         'email' => 'email',
         'url' => 'uri',
         'uuid' => 'uuid',
@@ -79,7 +79,7 @@ class ValidationRules
     /**
      * @param array<string, mixed> $entries a field's own rules under `''`, and its children's by their remaining key
      */
-    private function schema(array $entries): OA\Schema
+    protected function schema(array $entries): OA\Schema
     {
         $rules = $this->parse($entries[''] ?? []);
         unset($entries['']);
@@ -162,7 +162,7 @@ class ValidationRules
      *
      * @return array{string|null, string|null}
      */
-    private function bounds(array $rules): array
+    protected function bounds(array $rules): array
     {
         $min = $rules['min'][0] ?? $rules['between'][0] ?? null;
         $max = $rules['max'][0] ?? $rules['between'][1] ?? null;
@@ -180,7 +180,7 @@ class ValidationRules
      *
      * @return array<string, array<string, mixed>>
      */
-    private function group(array $rules): array
+    protected function group(array $rules): array
     {
         $grouped = [];
         foreach ($rules as $key => $value) {
@@ -191,7 +191,7 @@ class ValidationRules
         return $grouped;
     }
 
-    private function number(string $value): int|float
+    protected function number(string $value): int|float
     {
         return (string) (int) $value === $value ? (int) $value : (float) $value;
     }

@@ -13,12 +13,12 @@ namespace Radebatz\OpenApi\Introspector\Routing;
  *
  * @implements \IteratorAggregate<int, T>
  */
-final readonly class LazyRoutes implements \IteratorAggregate
+readonly class LazyRoutes implements \IteratorAggregate
 {
     /**
      * @param \Closure(): iterable<T> $routes
      */
-    public function __construct(private \Closure $routes)
+    public function __construct(protected \Closure $routes)
     {
     }
 

@@ -26,14 +26,14 @@ use Radebatz\OpenApi\Introspector\Routing\Inventory\Entry;
  * method for the route's method and path is completed the same way, and only the route's own
  * operation stands aside. Between adapters, the first to yield a method and path wins.
  */
-final class RouteIntrospector
+class RouteIntrospector
 {
     /** @var list<AdapterInterface> */
-    private array $adapters = [];
+    protected array $adapters = [];
 
-    private ?Routes $routes = null;
+    protected ?Routes $routes = null;
 
-    private ?Inventory $inventory = null;
+    protected ?Inventory $inventory = null;
 
     public function addAdapter(AdapterInterface ...$adapters): static
     {
@@ -241,7 +241,7 @@ final class RouteIntrospector
      * then by path where the handler serves several, or else the route for its method and full
      * path, wherever it is declared.
      */
-    private function routeOf(Routes $routes, OA\Operation $operation, PathItemHierarchy $hierarchy): ?int
+    protected function routeOf(Routes $routes, OA\Operation $operation, PathItemHierarchy $hierarchy): ?int
     {
         if ($operation->method === null) {
             return null;
@@ -292,7 +292,7 @@ final class RouteIntrospector
      *   the answer for a 404;
      * - the request body and the security requirements, each only where it has none.
      */
-    private function complete(ComponentIndex $components, OA\Operation $operation, OA\Operation $route, PathItemHierarchy $hierarchy): void
+    protected function complete(ComponentIndex $components, OA\Operation $operation, OA\Operation $route, PathItemHierarchy $hierarchy): void
     {
         // a path equal to the route's is the full path, which the translator set; the pipeline
         // still puts the controller's prefix in front, so it has to come off here
@@ -366,7 +366,7 @@ final class RouteIntrospector
      *
      * @return list<int>
      */
-    private function agreeing(Routes $routes, array $candidates, array $paths): array
+    protected function agreeing(Routes $routes, array $candidates, array $paths): array
     {
         $exact = array_values(array_filter(
             $candidates,
@@ -392,7 +392,7 @@ final class RouteIntrospector
      * more leading segments, which a server URL carries, but the operation may not have more
      * than the route.
      */
-    private static function endsWith(string $routePath, string $operationPath): bool
+    protected static function endsWith(string $routePath, string $operationPath): bool
     {
         $route = explode('/', trim($routePath, '/'));
         $operation = explode('/', trim($operationPath, '/'));
@@ -421,7 +421,7 @@ final class RouteIntrospector
      *
      * @return array<string, string> route name → operation name
      */
-    private function placeholderNames(string $operationPath, string $routePath): array
+    protected function placeholderNames(string $operationPath, string $routePath): array
     {
         $ours = Routes::placeholdersOf($operationPath);
         $theirs = Routes::placeholdersOf($routePath);
@@ -444,7 +444,7 @@ final class RouteIntrospector
      *
      * @param list<OA\Parameter>|null $parameters
      */
-    private function findParameter(ComponentIndex $components, ?array $parameters, ?string $key): OA\Parameter|false|null
+    protected function findParameter(ComponentIndex $components, ?array $parameters, ?string $key): OA\Parameter|false|null
     {
         if ($key === null) {
             return false;
@@ -466,7 +466,7 @@ final class RouteIntrospector
      * parameter of the same name and location would replace one of them whole, so the route's
      * would win over the attribute's.
      */
-    private function isShared(PathItemHierarchy $hierarchy, OA\Operation $operation, ?string $key): bool
+    protected function isShared(PathItemHierarchy $hierarchy, OA\Operation $operation, ?string $key): bool
     {
         return $key !== null && isset($hierarchy->parametersFor($operation)[$key]);
     }
@@ -480,7 +480,7 @@ final class RouteIntrospector
      * a bare `#[OA\Response]` there, or an `OA\Parameter` on one of its parameters, means
      * attributes contributed.
      */
-    private function isDescribed(OA\Operation $operation): bool
+    protected function isDescribed(OA\Operation $operation): bool
     {
         if ($operation->getMeta(RouteTranslator::class) !== true) {
             return true;
@@ -509,7 +509,7 @@ final class RouteIntrospector
      * Takes the prefix of the handler's `#[PathItem]` chain off a route's full path, since the
      * pipeline adds it again: otherwise `/api/users` compiles as `/api/api/users`.
      */
-    private function relativise(OA\Operation $operation, PathItemHierarchy $hierarchy): void
+    protected function relativise(OA\Operation $operation, PathItemHierarchy $hierarchy): void
     {
         $prefix = $hierarchy->prefixFor($operation);
         $path = (string) $operation->path;
@@ -530,7 +530,7 @@ final class RouteIntrospector
      *
      * @return T
      */
-    private static function copy(OA\Operation|OA\Parameter|OA\Response|Schema $attribute): OA\Operation|OA\Parameter|OA\Response|Schema
+    protected static function copy(OA\Operation|OA\Parameter|OA\Response|Schema $attribute): OA\Operation|OA\Parameter|OA\Response|Schema
     {
         // `clone` is shallow, and the children are what later augmenters change
         $copy = clone $attribute;
