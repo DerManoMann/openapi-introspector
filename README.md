@@ -20,6 +20,7 @@ the OpenAPI document swagger-php builds. Each source is a swagger-php plugin of 
 |---|---|---|---|
 | `RoutesPlugin` | [Laravel](https://github.com/laravel/laravel), [Slim](https://github.com/slimphp/Slim) | the routes, and for Laravel their form requests and middleware | swagger-php 7.3 or later, the application with its routes registered: a booted Laravel application, or the Slim app's route collector |
 | `LaravelDataPlugin` | [Laravel](https://github.com/laravel/laravel) | spatie/laravel-data objects | swagger-php 7.3 or later, a booted Laravel application |
+| `EloquentPlugin` | [Laravel](https://github.com/laravel/laravel) | Eloquent models: their `@property` tags, casts, appended, hidden and visible attributes | swagger-php 7.16 or later, a booted Laravel application |
 
 The plugins work alone or together, and a description you have written as attributes wins over one
 they read.
@@ -146,6 +147,19 @@ one gets it as the response. It works on controllers documented with attributes,
 `RoutesPlugin` on the routes that plugin reads as well. The package declares it for swagger-php's
 plugin discovery, so `$builder->withDiscoveredPlugins()` finds it from swagger-php 7.6.
 
+## Models
+
+`EloquentPlugin` describes Eloquent models:
+
+```php
+use Radebatz\OpenApi\Introspector\EloquentPlugin;
+
+$builder->withPlugins([EloquentPlugin::class]);
+```
+
+A model referenced from an attribute becomes a schema of the attributes its JSON holds. It is
+not declared for plugin discovery, so it runs only where it is named.
+
 ## Documentation
 
 Routes:
@@ -154,7 +168,7 @@ Routes:
   server
 * [Adapters](docs/adapters.md) - what a route contributes, and the adapters' options
 * [Laravel](docs/laravel.md) - model binding, form requests, authentication, other middleware,
-  and the adapter from settings
+  the adapter from settings, data objects and models
 * [What wins](docs/fold.md) - how routes and attributes fold together
 * [The inventory](docs/inventory.md) - which endpoints are documented, routed, or both
 
