@@ -20,3 +20,9 @@ parameters:
         - 'src/RouteTranslator.php'
         - 'src/Status.php'
     treatPhpDocTypesAsCertain: false
+    ignoreErrors:
+        # symfony/type-info's `Type` is generic from 8.0 only, and the 7.x line has to be read too
+        -
+            identifier: missingType.generics
+            path: src/Schemas/Eloquent/ModelResolver.php
+            reportUnmatched: false

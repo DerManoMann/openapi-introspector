@@ -217,3 +217,38 @@ RoutesPlugin::class => [LaravelAdapter::class => ['routeSource' => V2Routes::cla
 ```
 
 Anything beyond these, such as middleware of a project's own, needs the adapter created in code.
+
+## Models
+
+Eloquent models are described by `EloquentPlugin`. It needs swagger-php 7.16 or later, and
+throws on an earlier one:
+
+```php
+use Radebatz\OpenApi\Introspector\EloquentPlugin;
+
+$builder->withPlugins([EloquentPlugin::class]);
+```
+
+A model becomes a schema where something references it, such as a response with
+`content: new OA\Schema(ref: Member::class)`. A model with OpenApi attributes of its own is
+described by them alone, so one `#[OA\Property]` on it takes the whole model. For the rest, the
+schema is made of what the model's JSON holds:
+
+* **`@property` tags**, the ones ide-helper and Laravel Idea write, the parents' included. A
+  `@property-read` attribute is `readOnly`, a `@property-write` one `writeOnly`, and a tag's
+  description becomes the attribute's
+* **casts**, which type an attribute over its tag and add one that has no tag. An enum cast is a
+  reference to the enum's schema
+* **accessors**, which type an attribute over its cast, by their return type or `@return`
+* **`$appends`**, which adds the accessors it names
+* **`$hidden` and `$visible`**, which leave attributes out
+
+The attributes a model's table gives it are known only from its tags, so a model without any is
+reported. A `*_count` tag is kept, though the JSON holds the count only where the query asked for
+it with `withCount()`. A tag naming a model, a collection of models or a union of them is a relation. The JSON
+holds a relation only when it is loaded, so it is left out, and so is a tag whose type cannot be
+read. Models are made through Laravel's container. A model that cannot be made is reported, and
+left to swagger-php.
+
+A model schema is right where the model is returned as it is. An API Resource decides its own
+output, which the model's schema does not describe.
