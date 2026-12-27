@@ -5,6 +5,7 @@ namespace Radebatz\OpenApi\Introspector\Tests\Routing\Laravel;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
+use Laravel\SerializableClosure\SerializableClosure;
 use OpenApi\Spec as OA;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -73,6 +74,87 @@ final class LaravelAdapterTest extends TestCase
         $reflector = $this->operations(new LaravelAdapter($router))[0]->getReflector();
         $this->assertInstanceOf(\ReflectionFunction::class, $reflector);
         $this->assertTrue($reflector->isClosure());
+    }
+
+    public function testACachedClosureRouteKeepsItsSignatureAndIsReported(): void
+    {
+        $logger = new class () extends AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->messages[] = (string) $message;
+            }
+        };
+        $router = new Router(new Dispatcher());
+        $router->post('posts/{post}', static fn (StorePostRequest $request, Post $post): null => null);
+        $router->get('ping', static fn (): string => 'pong');
+        $router->get('users', [UsersController::class, 'index']);
+        // what `route:cache` stores
+        foreach ($router->getRoutes()->getRoutes() as $route) {
+            $route->prepareForSerialization();
+        }
+
+        [$update, $ping, $users] = $this->operations(new LaravelAdapter($router, logger: $logger));
+
+        $this->assertInstanceOf(\ReflectionFunction::class, $ping->getReflector());
+        $this->assertInstanceOf(OA\RequestBody::class, $update->requestBody);
+        $this->assertSame([404, 422], array_map(static fn (OA\Response $response): int|string|null => $response->response, $update->responses ?? []));
+        $this->assertInstanceOf(\ReflectionMethod::class, $users->getReflector());
+        $this->assertSame(['2 closure routes come from the route cache, which keeps no docblock: they have no summary or description'], $logger->messages);
+    }
+
+    public function testACachedClosureThatCannotBeReadIsReported(): void
+    {
+        $logger = new class () extends AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->messages[] = (string) $message;
+            }
+        };
+        $router = new Router(new Dispatcher());
+        $route = $router->get('ping', static fn (): string => 'pong');
+        $route->prepareForSerialization();
+        // a cache written by a different serializer
+        $route->setAction(['uses' => substr($route->getAction('uses'), 0, 80)] + $route->getAction());
+
+        [$ping] = $this->operations(new LaravelAdapter($router, logger: $logger));
+
+        $this->assertNull($ping->getReflector());
+        $this->assertCount(1, $logger->messages);
+        $this->assertStringStartsWith('Cannot read the cached closure of ping: ', $logger->messages[0]);
+    }
+
+    public function testACachedClosureSignedWithAnotherKeyIsReported(): void
+    {
+        $logger = new class () extends AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->messages[] = (string) $message;
+            }
+        };
+        $router = new Router(new Dispatcher());
+        $route = $router->get('ping', static fn (): string => 'pong');
+        SerializableClosure::setSecretKey('the key the cache was written with');
+        $route->setAction(['uses' => serialize(new SerializableClosure($route->getAction('uses')))] + $route->getAction());
+        SerializableClosure::setSecretKey('another key');
+
+        try {
+            [$ping] = $this->operations(new LaravelAdapter($router, logger: $logger));
+        } finally {
+            SerializableClosure::setSecretKey(null);
+        }
+
+        $this->assertNull($ping->getReflector());
+        $this->assertCount(1, $logger->messages);
+        $this->assertStringStartsWith('Cannot read the cached closure of ping: ', $logger->messages[0]);
     }
 
     public function testAWhereBecomesTheParameterPattern(): void
